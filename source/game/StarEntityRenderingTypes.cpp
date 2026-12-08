@@ -6,6 +6,8 @@ namespace Star {
 
 EntityRenderLayer parseRenderLayer(String renderLayer) {
   static CaseInsensitiveStringMap<EntityRenderLayer> RenderLayerMap{
+    {"BackSky", RenderLayerBackSky},
+    {"Sky", RenderLayerSky},
     {"BackgroundOverlay", RenderLayerBackgroundOverlay},
     {"BackgroundTile", RenderLayerBackgroundTile},
     {"Platform", RenderLayerPlatform},

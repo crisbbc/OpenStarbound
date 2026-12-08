@@ -13,6 +13,9 @@ unsigned const RenderLayerUpperBits = 5;
 unsigned const RenderLayerLowerBits = 32 - RenderLayerUpperBits;
 EntityRenderLayer const RenderLayerLowerMask = (EntityRenderLayer)-1 >> RenderLayerUpperBits;
 
+EntityRenderLayer const RenderLayerBackSky = 0 << RenderLayerLowerBits;
+EntityRenderLayer const RenderLayerSky = 1 << (RenderLayerLowerBits - 2);
+EntityRenderLayer const RenderLayerParallaxCutoff = 1 << (RenderLayerLowerBits - 1);
 EntityRenderLayer const RenderLayerBackgroundOverlay = 1 << RenderLayerLowerBits;
 EntityRenderLayer const RenderLayerBackgroundTile = 2 << RenderLayerLowerBits;
 EntityRenderLayer const RenderLayerPlatform = 3 << RenderLayerLowerBits;

@@ -468,6 +468,8 @@ LuaValue LuaConverter<Drawable>::from(LuaEngine& engine, Drawable const& v) {
   table.set("position", v.position);
   table.set("color", v.color);
   table.set("fullbright", v.fullbright);
+  if (v.cameraRelative)
+    table.set("cameraRelative", true);
 
   return table;
 }
@@ -501,6 +503,7 @@ Maybe<Drawable> LuaConverter<Drawable>::to(LuaEngine&, LuaValue const& v) {
       drawable.translate(*position);
 
     drawable.fullbright = table->get<bool>("fullbright");
+    drawable.cameraRelative = table->get<Maybe<bool>>("cameraRelative").value(false);
 
     return result;
   }

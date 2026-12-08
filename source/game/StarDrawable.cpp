@@ -106,7 +106,7 @@ Drawable Drawable::makeImage(AssetPath image, float pixelSize, bool centered, Ve
 }
 
 Drawable::Drawable()
-  : color(Color::White), fullbright(false) {}
+  : color(Color::White), fullbright(false), cameraRelative(false) {}
 
 Drawable::Drawable(Json const& json) {
   if (auto line = json.opt("line")) {
@@ -137,6 +137,7 @@ Drawable::Drawable(Json const& json) {
   position = json.opt("position").apply(jsonToVec2F).value();
   color = json.opt("color").apply(jsonToColor).value(Color::White);
   fullbright = json.getBool("fullbright", false);
+  cameraRelative = json.getBool("cameraRelative", false);
 }
 
 Json Drawable::toJson() const {
@@ -154,6 +155,8 @@ Json Drawable::toJson() const {
   json.set("position", jsonFromVec2F(position));
   json.set("color", jsonFromColor(color));
   json.set("fullbright", fullbright);
+  if (cameraRelative)
+    json.set("cameraRelative", true);
 
   return json;
 }

@@ -99,6 +99,7 @@ struct Drawable {
   Vec2F position;
   Color color;
   bool fullbright;
+  bool cameraRelative = false;
 };
 
 DataStream& operator>>(DataStream& ds, Drawable& drawable);

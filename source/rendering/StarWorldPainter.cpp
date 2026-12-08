@@ -57,6 +57,29 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
 
   m_tilePainter->setup(m_camera, renderData);
 
+  // Partition entity drawables by render layer upfront so BackSky / Sky layers can draw
+  // in the skybox pass BEFORE biome parallax mountains and clouds.
+  Map<EntityRenderLayer, List<pair<EntityHighlightEffect, List<Drawable>>>> entityDrawables;
+  for (auto& ed : renderData.entityDrawables) {
+    for (auto& p : ed.layers)
+      entityDrawables[p.first].append({ed.highlightEffect, std::move(p.second)});
+  }
+
+  auto entityDrawableIterator = entityDrawables.begin();
+  auto renderEntitiesUntil = [this, &entityDrawables, &entityDrawableIterator](Maybe<EntityRenderLayer> until) {
+    while (true) {
+      if (entityDrawableIterator == entityDrawables.end())
+        break;
+      if (until && entityDrawableIterator->first >= *until)
+        break;
+      for (auto& edl : entityDrawableIterator->second)
+        drawEntityLayer(std::move(edl.second), edl.first);
+      ++entityDrawableIterator;
+    }
+
+    m_renderer->flush();
+  };
+
   // Stars, Debris Fields, Sky, and Orbiters
 
   // Use a fixed pixel ratio for certain things.
@@ -64,15 +87,21 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
   float starAndDebrisRatio = lerp(0.0625f, pixelRatioBasis * 2.0f, m_camera.pixelRatio());
   float orbiterAndPlanetRatio = lerp(0.125f, pixelRatioBasis * 3.0f, m_camera.pixelRatio());
 
+  m_renderer->setEffectParameter("lightMapEnabled", false);
   m_environmentPainter->renderStars(starAndDebrisRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
   m_environmentPainter->renderDebrisFields(starAndDebrisRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  if (renderData.skyRenderData.type != SkyType::Atmosphereless)
+  if (renderData.skyRenderData.type != SkyType::Atmosphereless) {
     m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
+    renderEntitiesUntil(RenderLayerSky);
+  }
   m_environmentPainter->renderPlanetHorizon(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
   m_environmentPainter->renderSky(Vec2F(m_camera.screenSize()), renderData.skyRenderData);
   m_environmentPainter->renderFrontOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
-  if (renderData.skyRenderData.type == SkyType::Atmosphereless)
+  if (renderData.skyRenderData.type == SkyType::Atmosphereless) {
     m_environmentPainter->renderBackOrbiters(orbiterAndPlanetRatio, Vec2F(m_camera.screenSize()), renderData.skyRenderData);
+    renderEntitiesUntil(RenderLayerSky);
+  }
+  renderEntitiesUntil(RenderLayerParallaxCutoff);
 
   m_renderer->flush();
 
@@ -106,27 +135,6 @@ void WorldPainter::render(WorldRenderData& renderData, function<bool()> lightWai
     m_environmentPainter->renderParallaxLayers(m_parallaxWorldPosition, m_camera, renderData.parallaxLayers, renderData.skyRenderData);
 
   // Main world layers
-
-  Map<EntityRenderLayer, List<pair<EntityHighlightEffect, List<Drawable>>>> entityDrawables;
-  for (auto& ed : renderData.entityDrawables) {
-    for (auto& p : ed.layers)
-      entityDrawables[p.first].append({ed.highlightEffect, std::move(p.second)});
-  }
-
-  auto entityDrawableIterator = entityDrawables.begin();
-  auto renderEntitiesUntil = [this, &entityDrawables, &entityDrawableIterator](Maybe<EntityRenderLayer> until) {
-    while (true) {
-      if (entityDrawableIterator == entityDrawables.end())
-        break;
-      if (until && entityDrawableIterator->first >= *until)
-        break;
-      for (auto& edl : entityDrawableIterator->second)
-        drawEntityLayer(std::move(edl.second), edl.first);
-      ++entityDrawableIterator;
-    }
-
-    m_renderer->flush();
-  };
 
   renderEntitiesUntil(RenderLayerBackgroundOverlay);
   drawDrawableSet(renderData.backgroundOverlays);
@@ -299,7 +307,10 @@ void WorldPainter::drawEntityLayer(List<Drawable> drawables, EntityHighlightEffe
 }
 
 void WorldPainter::drawDrawable(Drawable drawable) {
-  drawable.position = m_camera.worldToScreen(drawable.position);
+  if (drawable.cameraRelative)
+    drawable.position = drawable.position * (TilePixels * m_camera.pixelRatio()) + Vec2F(m_camera.screenSize()) / 2.0f;
+  else
+    drawable.position = m_camera.worldToScreen(drawable.position);
   drawable.scale(m_camera.pixelRatio() * TilePixels, drawable.position);
 
   if (drawable.isLine())
